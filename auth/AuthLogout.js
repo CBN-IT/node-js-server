@@ -1,5 +1,4 @@
 const Servlet = require('./../utils/Servlet');
-const admin = require('firebase-admin');
 
 
 class Logout extends Servlet {

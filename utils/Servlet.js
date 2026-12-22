@@ -1,10 +1,11 @@
 const {AuthenticationError, AuthorizationError, RequiredFieldError, ValidationError} = require("./errors");
 const {getCircularReplacer} = require('./Utils');
-const admin = require('firebase-admin');
+const {getApps, initializeApp} = require('firebase-admin/app');
+const {getAuth} = require('firebase-admin/auth');
+const {getFirestore, Timestamp} = require('firebase-admin/firestore');
 const {BigQuery} = require('@google-cloud/bigquery');
 const {unflat} = require("./unflat");
 const sanitizeHtml = require("sanitize-html");
-const {firestore} = require("firebase-admin");
 
 
 /**
@@ -103,7 +104,7 @@ class Servlet {
 
     /**
      *
-     * @type {admin.firestore.Firestore}
+     * @type {import('firebase-admin/firestore').Firestore}
      */
     get db() {
         return Servlet._db;
@@ -121,30 +122,30 @@ class Servlet {
      * @private
      */
     _initializeAppAndDatabase() {
-        if (admin.apps.length === 0) {
-            admin.initializeApp({
+        if (getApps().length === 0) {
+            initializeApp({
                 projectId: process.env.GOOGLE_CLOUD_PROJECT
             });
-            // admin.firestore().settings({
+            // getFirestore().settings({
             //     ignoreUndefinedProperties: true,
             // })
-            Servlet._db = admin.firestore();
+            Servlet._db = getFirestore();
             Servlet._bigquery = new BigQuery({});
         } else if (Servlet._db === undefined) {
-            Servlet._db = admin.apps[0].firestore();
+            Servlet._db = getFirestore(getApps()[0]);
             Servlet._bigquery = new BigQuery({});
         }
     }
 
     /**
-     * @returns {Promise<null|admin.auth.DecodedIdToken>}
+     * @returns {Promise<null|import('firebase-admin/auth').DecodedIdToken>}
      */
     async getUser() {
         if (this._user === undefined) {
             const sessionCookie = this.req.cookies?.session ?? '';
             if (sessionCookie !== "") {
                 try {
-                    this._user = await admin.auth().verifySessionCookie(sessionCookie);
+                    this._user = await getAuth().verifySessionCookie(sessionCookie);
                 } catch (e) {
                     this.res.clearCookie('session', {
                         httpOnly: true,
@@ -502,7 +503,7 @@ class Servlet {
      */
     _processData(data) {
         Object.entries(data).forEach(([key, value]) => {
-            if (value instanceof firestore.Timestamp) {
+            if (value instanceof Timestamp) {
                 data[key] = value.toDate();
             }
             let keys = key.split('.');

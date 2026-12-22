@@ -1,4 +1,4 @@
-const admin = require('firebase-admin');
+const {getApps, initializeApp} = require('firebase-admin/app');
 const SaveForm = require("./SaveForm")
 const Servlet = require("./Servlet")
 const {Datastore} = require('@google-cloud/datastore');
@@ -15,7 +15,7 @@ module.exports = class DatastoreServlet extends SaveForm{
 
     /**
      *
-     * @type {admin.firestore.Firestore}
+     * @type {import('firebase-admin/firestore').Firestore}
      */
     get db() {
         return Servlet._db;
@@ -36,8 +36,8 @@ module.exports = class DatastoreServlet extends SaveForm{
      * @private
      */
     _initializeAppAndDatabase() {
-        if (admin.apps.length === 0) {
-            admin.initializeApp({
+        if (getApps().length === 0) {
+            initializeApp({
                 projectId: process.env.GOOGLE_CLOUD_PROJECT
             });
         }
