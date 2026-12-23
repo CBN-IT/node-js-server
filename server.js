@@ -98,6 +98,8 @@ function addMappings(app, arr) {
 function startAppAndServer(){
     const app = express();
     app.set('trust proxy', true);
+    // Express 5 defaults to 'simple', which does not parse a[]=1 or a[b]=1
+    app.set('query parser', 'extended');
     app.use('/robots.txt', function (req, res) {
         res.type('text/plain');
         res.send("User-agent: *\nDisallow: /");
@@ -105,7 +107,7 @@ function startAppAndServer(){
     app.use(redirectToHttps);
     app.use(cookieParser());
     if (process.env.NODE_ENV === "development") {
-        app.options('*', cors({
+        app.options('/{*splat}', cors({
             origin: true,
             credentials: true,
         }));
@@ -114,10 +116,29 @@ function startAppAndServer(){
     app.use(bodyParser.json({limit: "50mb"}));
     app.use(bodyParser.urlencoded({extended: false, limit: "50mb", parameterLimit:50000}));
 
+    // in Express 5 req.query is a getter that parses the url at every read, so changes to it
+    // (unflat, req.param.x = y) would be lost. Make it a normal property
+    app.use((req, res, next) => {
+        Object.defineProperty(req, 'query', {
+            value: req.query,
+            writable: true,
+            configurable: true,
+            enumerable: true
+        });
+        next();
+    });
+
     app.use(multer.any());
+    // body-parser 2 leaves req.body undefined when the request has no body
+    app.use((req, res, next) => {
+        req.body ??= {};
+        next();
+    });
     app.use(sendUploadToGCS(`${process.env.GOOGLE_CLOUD_PROJECT}.appspot.com`));
 
-    let server = app.listen(PORT, () => {
+    let server = app.listen(PORT, (err) => {
+        // Express 5 sends the listen errors (ex: port in use) to this callback
+        if (err) throw err;
         console.log(`Server listening on port ${PORT}...`);
     });
     addMappings(app, [

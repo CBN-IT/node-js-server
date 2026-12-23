@@ -16,7 +16,7 @@ class AbstractIndex extends GetConfigs {
     _redirectWithContinue(urlPath) {
         let url = new URL(this.req.protocol + '://' + this.req.get('host') + urlPath);
         url.searchParams.append("continue", this.req.url);
-        this.res.redirect(url);
+        this.res.redirect(url.toString());
         return url.toString();
     }
 
